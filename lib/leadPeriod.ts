@@ -5,7 +5,14 @@ import { OVERVIEW_PERIODS, OVERVIEW_TODAY, OVERVIEW_YESTERDAY } from "@/lib/appl
  * 2026-12-15): pick "7 days" on the overview, open Failed, and it shows the
  * same 7 days. Kept in this browser only.
  */
-const PERIOD_KEY = "lms:overview-period"
+const PERIOD_KEY = "lms:lead-period"
+
+/**
+ * The old name. Until 2026-12-15 the overview saved "Today" without a click
+ * (on load or a brand pick), so lists opened on Today. That value can't be
+ * told from a real pick, so it is dropped once and everyone starts on All dates.
+ */
+const OLD_PERIOD_KEY = "lms:overview-period"
 
 /** `days=all` is only ever saved, never in an address: the lists' "All dates". */
 export const ALL_DATES = "all"
@@ -32,6 +39,7 @@ export function isDateRange(from: string | undefined, to: string | undefined): b
 /** The saved period, or null. Never throws: blocked storage means nothing saved. */
 export function readPeriod(): SavedPeriod | null {
   try {
+    window.localStorage.removeItem(OLD_PERIOD_KEY)
     const saved = JSON.parse(window.localStorage.getItem(PERIOD_KEY) ?? "null") as SavedPeriod | null
     if (!saved || typeof saved !== "object") return null
     if (isDateRange(saved.from, saved.to)) return { from: saved.from, to: saved.to }

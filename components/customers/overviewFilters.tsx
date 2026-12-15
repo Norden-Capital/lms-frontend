@@ -63,8 +63,15 @@ function OverviewFilters({ query, brands }: { query: OverviewQuery; brands: Bran
   const picked = brands.find((brand) => brand.id === query.brand)
   const brandName = picked ? brandLabel(picked, shared) : undefined
 
-  function go(next: OverviewQuery) {
-    savePeriod(next.from && next.to ? { from: next.from, to: next.to } : { days: next.days ?? OVERVIEW_TODAY })
+  /**
+   * `pickedPeriod` only when the person clicked a period. Opening the page or
+   * picking a brand saves nothing, so the lists stay on All dates until someone
+   * really picks a date (bug fixed 2026-12-15).
+   */
+  function go(next: OverviewQuery, pickedPeriod = false) {
+    if (pickedPeriod) {
+      savePeriod(next.from && next.to ? { from: next.from, to: next.to } : { days: next.days ?? OVERVIEW_TODAY })
+    }
     startLoading(() => router.push(addressOf(pathname, next), { scroll: false }))
   }
 
@@ -78,7 +85,7 @@ function OverviewFilters({ query, brands }: { query: OverviewQuery; brands: Bran
           className="flex-1 sm:flex-none"
           variant={today ? "secondary" : "ghost"}
           aria-pressed={today}
-          onClick={() => go({ ...query, days: OVERVIEW_TODAY, from: undefined, to: undefined })}
+          onClick={() => go({ ...query, days: OVERVIEW_TODAY, from: undefined, to: undefined }, true)}
         >
           Today
         </Button>
@@ -87,7 +94,7 @@ function OverviewFilters({ query, brands }: { query: OverviewQuery; brands: Bran
           className="flex-1 sm:flex-none"
           variant={yesterday ? "secondary" : "ghost"}
           aria-pressed={yesterday}
-          onClick={() => go({ ...query, days: OVERVIEW_YESTERDAY, from: undefined, to: undefined })}
+          onClick={() => go({ ...query, days: OVERVIEW_YESTERDAY, from: undefined, to: undefined }, true)}
         >
           Yesterday
         </Button>
@@ -98,7 +105,7 @@ function OverviewFilters({ query, brands }: { query: OverviewQuery; brands: Bran
             className="flex-1 sm:flex-none"
             variant={period === days ? "secondary" : "ghost"}
             aria-pressed={period === days}
-            onClick={() => go({ ...query, days: String(period), from: undefined, to: undefined })}
+            onClick={() => go({ ...query, days: String(period), from: undefined, to: undefined }, true)}
           >
             {period} days
           </Button>
@@ -106,7 +113,7 @@ function OverviewFilters({ query, brands }: { query: OverviewQuery; brands: Bran
         <CustomDates
           from={query.from}
           to={query.to}
-          onPick={(from, to) => go({ ...query, days: undefined, from, to })}
+          onPick={(from, to) => go({ ...query, days: undefined, from, to }, true)}
         />
       </div>
 
