@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import type { ReactNode } from "react"
-import { ChevronDown, Ellipsis, FileJson, FileSpreadsheet, FileText, Search } from "lucide-react"
+import { ChevronDown, Ellipsis, FileJson, FileSpreadsheet, FileText, Search, X } from "lucide-react"
 
 import { ResultPill, TestPill } from "@/components/customers/applicationPills"
 import { CopyId } from "@/components/customers/copyId"
@@ -50,6 +50,7 @@ import {
   type ApplicationsQuery,
   type BrandOption,
 } from "@/lib/applicationTypes"
+import { ALL_DATES, savePeriod, saveProvinces } from "@/lib/leadPeriod"
 import { THIN_SCROLLBAR } from "@/lib/scrollbar"
 import type { Page } from "@/lib/userTypes"
 import { cn } from "@/lib/utils"
@@ -98,7 +99,7 @@ const COLUMNS: Column[] = [
     label: "Name",
     cell: (row, { href }) => (
       <span className="flex items-center gap-2">
-        {/* The name and the email are the only ways in (owner, 2026-12-15). */}
+        {/* The name is the only way in (owner, 2026-12-15). */}
         <Link href={href} className={cn("text-sm font-medium", LINK)}>
           {row.name ?? "Open client"}
         </Link>
@@ -125,10 +126,11 @@ const COLUMNS: Column[] = [
     id: "email",
     label: "Email",
     sort: "email",
-    cell: (row, { href }) => (
-      <Link href={href} className={cn("block", LINK)}>
+    // Plain text: only the name opens the details (owner, 2026-12-15).
+    cell: (row) => (
+      <span className="block truncate" title={row.email ?? undefined}>
         {row.email}
-      </Link>
+      </span>
     ),
     cellClassName: "max-w-56 text-sm",
   },
@@ -256,6 +258,9 @@ function ApplicationsTable({
   const columns = available.filter((column) => !hidden.has(column.id))
   // No sort in the address means newest first, so Created shows as sorted.
   const [sortKey, sortDir] = (query.sort ?? "createdAt,desc").split(",")
+  const filtered = Boolean(
+    query.search || query.brand || query.channel || query.days || query.province || (query.from && query.to)
+  )
 
   /** `replace` when the list only takes on the shared filters as it opens: Back should not undo that. */
   function go(next: ApplicationsQuery, replace = false) {
@@ -290,6 +295,18 @@ function ApplicationsTable({
     return `/api/export/applications?${params}`
   }
 
+  /**
+   * Back to everything: all dates, provinces, brands and channels, no search.
+   * The saved date and provinces are cleared too, or the next list (and the
+   * overview's date) would bring them right back. Sort and rows stay.
+   */
+  function clearFilters() {
+    savePeriod({ days: ALL_DATES })
+    saveProvinces("")
+    setTyped("")
+    go({ sort: query.sort, size: query.size })
+  }
+
   function toggleSort(key: string) {
     // The same column flips. A new one starts newest first for dates, A or smallest first otherwise.
     const nextDir =
@@ -301,6 +318,13 @@ function ApplicationsTable({
     <div className="flex min-h-0 flex-1 flex-col card-shell rounded-md border bg-muted/40 p-0.5">
       <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 py-2">
         <p className={cn(HEAD, "mr-auto pl-2")}>{heading}</p>
+
+        {filtered ? (
+          <Button variant="ghost" className="rounded-md font-normal text-muted-foreground" onClick={clearFilters}>
+            <X data-icon="inline-start" />
+            Clear filters
+          </Button>
+        ) : null}
 
         {/* On a phone: search on its own row, then the filters share the width. */}
         <form
@@ -323,11 +347,6 @@ function ApplicationsTable({
             className="h-8 w-full rounded-md bg-transparent pl-8 sm:w-56"
           />
         </form>
-
-        <ListFilters
-          query={query}
-          onChange={(filter, replace) => go({ ...query, ...filter, page: undefined }, replace)}
-        />
 
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -402,6 +421,12 @@ function ApplicationsTable({
           </DropdownMenuContent>
         </DropdownMenu>
 
+        {/* Dates and province come after Rows (owner, 2026-12-15). */}
+        <ListFilters
+          query={query}
+          onChange={(filter, replace) => go({ ...query, ...filter, page: undefined }, replace)}
+        />
+
         <ColumnPicker columns={available} hidden={hidden} onToggle={toggle} onReset={reset} />
 
         <DropdownMenu>
@@ -471,8 +496,8 @@ function ApplicationsTable({
           <TableBody>
             {rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={columns.length}className="text-center align-middle text-sm text-muted-foreground">
-                  {query.search || query.brand || query.channel || query.days || query.province || (query.from && query.to)
+                <TableCell colSpan={columns.length} className="text-center align-middle text-sm text-muted-foreground">
+                  {filtered
                     ? "Nothing matches."
                     : empty}
                 </TableCell>
@@ -481,7 +506,7 @@ function ApplicationsTable({
               rows.map((row) => {
                 const context = { href: `/customers/clients/${row.clientId}`, shared }
                 return (
-                  // The line itself opens nothing: only the name and the email do.
+                  // The line itself opens nothing: only the name does.
                   <TableRow key={row.id} className="group/row">
                     {columns.map((column, index) => (
                       <TableCell
