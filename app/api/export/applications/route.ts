@@ -118,6 +118,10 @@ export async function GET(request: NextRequest) {
     brand: params.get("brand") ?? undefined,
     channel: params.get("channel") ?? undefined,
     sort: params.get("sort") ?? undefined,
+    days: params.get("days") ?? undefined,
+    from: params.get("from") ?? undefined,
+    to: params.get("to") ?? undefined,
+    province: params.get("province") ?? undefined,
   }
 
   let rows: ApplicationRow[]

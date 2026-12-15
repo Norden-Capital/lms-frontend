@@ -1,7 +1,4 @@
-import Link from "next/link"
-import { ChevronLeft } from "lucide-react"
-
-import { Button } from "@/components/ui/button"
+import { BackButton } from "@/components/layout/backButton"
 
 /**
  * The title block every screen in the app opens with.
@@ -26,7 +23,8 @@ function PageHeader({
   /** Sits under the title. A node rather than a string so a page can set it in
    *  mono, or say something with a link in it. */
   description?: React.ReactNode
-  /** Where the chevron goes. Omitted on top-level screens, which have no "up". */
+  /** Where the chevron goes when there is no page to go back to (opened from
+   *  a link or a reload). Omitted on top-level screens, which have no "up". */
   backHref?: string
   /** Named for screen readers, since the button itself is only a chevron. */
   backLabel?: string
@@ -44,21 +42,7 @@ function PageHeader({
             // which is a shorter journey than an arrow implies. And beside the
             // title rather than on its own line above it — a labelled "Back to
             // users" link was a second heading competing with the real one.
-            //
-            // Below the smallest preset, so the box is set by hand. `after`
-            // stretches the clickable area back out past the border on every
-            // side — the square you see is 20px, the square you can hit is
-            // 32px, which is what keeps a control this small from being fiddly
-            // to actually click.
-            <Button
-              variant="outline"
-              size="icon-xs"
-              className="relative size-5 rounded-md bg-card after:absolute after:-inset-1.5 [&_svg]:size-3"
-              aria-label={backLabel ?? "Go back"}
-              render={<Link href={backHref} />}
-            >
-              <ChevronLeft />
-            </Button>
+            <BackButton fallback={backHref} label={backLabel} />
           )}
 
           <h1 className="font-heading text-lg font-semibold tracking-tight">

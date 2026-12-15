@@ -8,6 +8,8 @@ import {
   overviewBucket,
   overviewDays,
   overviewIsToday,
+  overviewIsYesterday,
+  provinceCodes,
   type ApplicationRow,
   type ApplicationsOverview,
   type ApplicationsQuery,
@@ -15,6 +17,7 @@ import {
   type ClientDetail,
   type OverviewQuery,
 } from "@/lib/applicationTypes"
+import { periodRange, shiftDay } from "@/lib/leadPeriod"
 import type { Page } from "@/lib/userTypes"
 
 /** One page of the Leads, Abandoned or Failed list, newest first. */
@@ -27,6 +30,14 @@ export async function listApplications(
   if (query.brand) params.set("brand", query.brand)
   if (query.channel) params.set("channel", query.channel)
   if (query.sort) params.set("sort", query.sort)
+  const provinces = provinceCodes(query.province)
+  if (provinces.length > 0) params.set("province", provinces.join(","))
+  // The period, as days on Toronto's clock. None means all dates.
+  const range = periodRange(query, canadaToday())
+  if (range) {
+    params.set("from", range.from)
+    params.set("to", range.to)
+  }
   // The URL counts pages from 1, as people do; the API from 0.
   params.set("page", String(Math.max(1, Number(query.page) || 1) - 1))
   params.set("size", String(applicationPageSize(query.size)))
@@ -61,6 +72,11 @@ export async function getApplicationsOverview(query: OverviewQuery): Promise<Api
     // Today is one day of your own dates; worked out here so the address stays short.
     params.set("from", canadaToday())
     params.set("to", canadaToday())
+  } else if (overviewIsYesterday(query)) {
+    // Yesterday too: one day of your own dates.
+    const yesterday = shiftDay(canadaToday(), -1)
+    params.set("from", yesterday)
+    params.set("to", yesterday)
   }
 
   return apiFetch<ApplicationsOverview>(`/api/applications/overview?${params}`, { authenticated: true })

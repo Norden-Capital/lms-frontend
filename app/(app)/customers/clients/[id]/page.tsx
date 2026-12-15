@@ -25,7 +25,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   if (!result.ok) {
     return (
       <div className="flex flex-col gap-6 p-6">
-        <PageHeader title="Client" backHref="/customers/leads" backLabel="Back to leads" />
+        <PageHeader title="Client" backHref="/customers/leads" backLabel="Go back" />
         <div className="flex justify-center">
           <div className="flex max-w-md flex-col items-center gap-2 rounded-md border bg-card p-8 text-center">
             <ShieldAlert className="size-5 text-warning" aria-hidden />
@@ -47,7 +47,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         title="Lead details"
         description={`${count} ${count === 1 ? "application" : "applications"}`}
         backHref="/customers/leads"
-        backLabel="Back to leads"
+        backLabel="Go back"
       />
       <ClientApplications client={client} sharedSites={[...sharedSites(brands.ok ? brands.data : [])]} />
     </div>

@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState, useSyncExternalStore } from "react"
-import { Funnel } from "lucide-react"
+import { SlidersHorizontal } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -108,7 +108,7 @@ function ColumnPicker({
             />
           }
         >
-          <Funnel />
+          <SlidersHorizontal />
         </TooltipTrigger>
         <TooltipContent>Columns</TooltipContent>
       </Tooltip>

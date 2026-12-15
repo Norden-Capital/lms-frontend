@@ -185,6 +185,39 @@ export type ApplicationsQuery = {
   sort?: string
   page?: string
   size?: string
+  /** A period, like the overview's: today, yesterday, 7 or 30. */
+  days?: string
+  /** Your own dates, yyyy-MM-dd, both counted. Used instead of days. */
+  from?: string
+  to?: string
+  /** Two-letter codes, comma-separated, like "ON,QC". NO_PROVINCE for none given. */
+  province?: string
+}
+
+/** Canada's 13 provinces and territories, by their two-letter code. */
+export const PROVINCES: [string, string][] = [
+  ["AB", "Alberta"],
+  ["BC", "British Columbia"],
+  ["MB", "Manitoba"],
+  ["NB", "New Brunswick"],
+  ["NL", "Newfoundland and Labrador"],
+  ["NS", "Nova Scotia"],
+  ["NT", "Northwest Territories"],
+  ["NU", "Nunavut"],
+  ["ON", "Ontario"],
+  ["PE", "Prince Edward Island"],
+  ["QC", "Quebec"],
+  ["SK", "Saskatchewan"],
+  ["YT", "Yukon"],
+]
+
+/** The province filter's value for people who gave no province. */
+export const NO_PROVINCE = "NONE"
+
+/** The known codes in a `province` value, in list order; anything else is dropped. */
+export function provinceCodes(value: string | undefined): string[] {
+  const wanted = new Set((value ?? "").split(",").map((code) => code.trim().toUpperCase()))
+  return [...PROVINCES.map(([code]) => code), NO_PROVINCE].filter((code) => wanted.has(code))
 }
 
 /** What Leads Overview's URL can carry. */
@@ -206,7 +239,8 @@ export function applicationPageSize(size: string | undefined): number {
   return (APPLICATION_PAGE_SIZES as readonly number[]).includes(wanted) ? wanted : 25
 }
 
-export const OVERVIEW_PERIODS = [7, 30, 90] as const
+/** 90 days was swapped for Yesterday (owner, 2026-12-15). */
+export const OVERVIEW_PERIODS = [7, 30] as const
 
 /** `view=tries` in the address: the funnel counts every try. */
 export const FUNNEL_TRIES = "tries"
@@ -214,17 +248,29 @@ export const FUNNEL_TRIES = "tries"
 /** `days=today` in the address: only today, on Toronto's clock. */
 export const OVERVIEW_TODAY = "today"
 
+/** `days=yesterday` in the address: only yesterday, on Toronto's clock. */
+export const OVERVIEW_YESTERDAY = "yesterday"
+
 export function overviewDays(days: string | undefined): number {
   const wanted = Number(days)
   return (OVERVIEW_PERIODS as readonly number[]).includes(wanted) ? wanted : 30
 }
 
+/** Only yesterday: `days=yesterday` and no dates of your own. */
+export function overviewIsYesterday(query: OverviewQuery): boolean {
+  return !(query.from && query.to) && query.days === OVERVIEW_YESTERDAY
+}
+
 /**
- * Today, the default since 2026-11-19 (owner): no dates and no 7/30/90 in the
- * address means today.
+ * Today, the default since 2026-11-19 (owner): no dates and no 7/30/yesterday
+ * in the address means today.
  */
 export function overviewIsToday(query: OverviewQuery): boolean {
-  return !(query.from && query.to) && !(OVERVIEW_PERIODS as readonly number[]).includes(Number(query.days))
+  return (
+    !(query.from && query.to) &&
+    !overviewIsYesterday(query) &&
+    !(OVERVIEW_PERIODS as readonly number[]).includes(Number(query.days))
+  )
 }
 
 /** The chart's bars: one per hour, day or week. */
@@ -236,8 +282,8 @@ export function perBucketTitle(bucket: OverviewBucket | undefined): string {
 }
 
 /**
- * Bars that fit the range (owner, 2026-11-19): today by hour, 7 and 30 days by
- * day, 90 days by week. Your own dates: one day by hour, up to 31 days by day,
+ * Bars that fit the range (owner, 2026-11-19): today and yesterday by hour, 7
+ * and 30 days by day. Your own dates: one day by hour, up to 31 days by day,
  * up to 180 days by week, more by month.
  */
 export function overviewBucket(query: OverviewQuery): OverviewBucket {
@@ -245,8 +291,8 @@ export function overviewBucket(query: OverviewQuery): OverviewBucket {
     const days = Math.round((Date.parse(query.to) - Date.parse(query.from)) / 86_400_000) + 1
     return days <= 1 ? "hour" : days <= 31 ? "day" : days <= 180 ? "week" : "month"
   }
-  if (overviewIsToday(query)) return "hour"
-  return overviewDays(query.days) === 90 ? "week" : "day"
+  if (overviewIsToday(query) || overviewIsYesterday(query)) return "hour"
+  return "day"
 }
 
 /** "1,500 $": the dollar sign after the number. */

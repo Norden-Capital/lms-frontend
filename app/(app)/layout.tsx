@@ -5,6 +5,7 @@ import {
   IdentityCardSkeleton,
 } from "@/components/layout/identityCard"
 import { AppShell } from "@/components/layout/appShell"
+import { NavigationMemory } from "@/components/layout/backButton"
 import { AppearanceSync } from "@/components/settings/appearanceSync"
 import { UserAvatar, UserAvatarSkeleton } from "@/components/layout/userAvatar"
 import { currentUser } from "@/lib/auth"
@@ -63,6 +64,8 @@ export default async function AppLayout({
       {/* Settings → Theme: keeps the page look in step with the account. Skipped
           when the backend sends none, so an older backend never resets it. */}
       {user?.appearance && <AppearanceSync saved={user.appearance} />}
+      {/* Lets Go back return to the exact page you came from. */}
+      <NavigationMemory />
       {children}
     </AppShell>
   )

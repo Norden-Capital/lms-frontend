@@ -1,10 +1,11 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { ChevronDown, Copy, Mail, MailX, Phone } from "lucide-react"
-import { toast } from "sonner"
+import { ChevronDown, Mail, MailX, Phone } from "lucide-react"
 
 import { PILL, ResultPill, StatusPill, TestPill, resultLabel, statusLabel } from "@/components/customers/applicationPills"
+import { CopyButton } from "@/components/customers/copyId"
+import { SendLine } from "@/components/customers/sendDetails"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { BrandLogo, SMALL_LOGO } from "@/components/ui/brandLogo"
 import { Button } from "@/components/ui/button"
@@ -28,7 +29,6 @@ import {
   siteOf,
   tldOf,
   type ApplicationDetail,
-  type ApplicationSend,
   type ClientDetail,
 } from "@/lib/applicationTypes"
 import { canadaDate, canadaStamp } from "@/lib/format"
@@ -271,6 +271,16 @@ function ClientApplications({ client, sharedSites }: { client: ClientDetail; sha
   const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
   const page = Math.min(pageWanted, pages)
   const pageRows = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+
+  // Up and down walk the table in its shown order, across pages. The table
+  // follows, so the open row is always on screen and shaded.
+  const openIndex = sorted.findIndex((application) => application.id === openId)
+  function openAt(index: number) {
+    const next = sorted[index]
+    if (!next) return
+    setOpenId(next.id)
+    setPage(Math.floor(index / PAGE_SIZE) + 1)
+  }
   const statuses = [...new Set(applications.map((application) => application.status))]
   const brands = [...new Map(applications.map((application) => [application.brandDomain, application])).values()]
   const channels = [...new Set(applications.map((application) => application.channel))]
@@ -420,19 +430,22 @@ function ClientApplications({ client, sharedSites }: { client: ClientDetail; sha
                   // The whole line opens its details.
                   <TableRow
                     key={application.id}
-                    className="cursor-pointer"
+                    className="group/row cursor-pointer"
                     data-state={application.id === openId ? "selected" : undefined}
                     onClick={() => setOpenId(application.id)}
                   >
                     <TableCell className="pl-4 font-mono text-xs text-muted-foreground">
-                      <button
-                        type="button"
-                        className="hover:text-foreground hover:underline"
-                        onClick={() => setOpenId(application.id)}
-                        aria-label={`Open details of ${application.id}`}
-                      >
-                        {application.id}
-                      </button>
+                      <span className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          className="hover:text-foreground hover:underline"
+                          onClick={() => setOpenId(application.id)}
+                          aria-label={`Open details of ${application.id}`}
+                        >
+                          {application.id}
+                        </button>
+                        <CopyButton value={application.id} />
+                      </span>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <span className="flex items-center gap-1.5">
@@ -485,9 +498,18 @@ function ClientApplications({ client, sharedSites }: { client: ClientDetail; sha
         </section>
       </div>
 
+      {/* 45% of the screen (owner, 2026-12-15), never narrower than the old xl sheet. */}
       <Sheet open={open !== null} onOpenChange={(next) => !next && setOpenId(null)}>
-        <SheetContent className="w-full gap-0 sm:max-w-xl">
-          {open ? <ApplicationSheet application={open} /> : null}
+        <SheetContent className="gap-0 data-[side=right]:w-[calc(100%-1.5rem)] data-[side=right]:sm:max-w-none data-[side=right]:md:w-[max(45vw,36rem)]">
+          {open ? (
+            <>
+              <StepButtons
+                onPrevious={openIndex > 0 ? () => openAt(openIndex - 1) : undefined}
+                onNext={openIndex < sorted.length - 1 ? () => openAt(openIndex + 1) : undefined}
+              />
+              <ApplicationSheet application={open} />
+            </>
+          ) : null}
         </SheetContent>
       </Sheet>
     </div>
@@ -618,7 +640,8 @@ function ApplicationSheet({ application }: { application: ApplicationDetail }) {
         </div>
       </SheetHeader>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      {/* *:shrink-0: tall content scrolls; the cards never squash. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 *:shrink-0">
         {/* The three numbers people look for first. */}
         <dl className="grid grid-cols-3 overflow-hidden rounded-md border bg-card text-xs">
           <SummaryCell label="Amount" value={money(application.amount)} />
@@ -666,6 +689,56 @@ function ApplicationSheet({ application }: { application: ApplicationDetail }) {
   )
 }
 
+const STEP_BUTTON =
+  "flex size-[34px] items-center justify-center rounded-md border bg-card text-foreground shadow-sm transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
+
+/**
+ * Previous and next application: two small buttons just outside the sheet, at
+ * its top-left (design approved 2026-12-15). Greyed out at the first and last row.
+ */
+function StepButtons({ onPrevious, onNext }: { onPrevious?: () => void; onNext?: () => void }) {
+  return (
+    <div className="absolute top-0 right-full mr-2 hidden flex-col gap-1.5 md:flex">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              className={STEP_BUTTON}
+              onClick={onPrevious}
+              disabled={!onPrevious}
+              aria-label="Previous application"
+            />
+          }
+        >
+          <svg viewBox="0 0 12 12" fill="currentColor" className="size-3" aria-hidden>
+            <path d="M6 2.5 11 9H1z" />
+          </svg>
+        </TooltipTrigger>
+        <TooltipContent side="left">Previous</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              className={STEP_BUTTON}
+              onClick={onNext}
+              disabled={!onNext}
+              aria-label="Next application"
+            />
+          }
+        >
+          <svg viewBox="0 0 12 12" fill="currentColor" className="size-3" aria-hidden>
+            <path d="M6 9.5 1 3h10z" />
+          </svg>
+        </TooltipTrigger>
+        <TooltipContent side="left">Next</TooltipContent>
+      </Tooltip>
+    </div>
+  )
+}
+
 function SummaryCell({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 border-r px-3 py-2.5 last:border-r-0">
@@ -698,98 +771,6 @@ function Fact({ label, value, wrap, mono }: { label: string; value: string; wrap
       >
         {value}
       </dd>
-    </div>
-  )
-}
-
-/** One send: LeadScout's answer, when, how long it took, and any problem. */
-function SendLine({ send, number }: { send: ApplicationSend; number: number }) {
-  const meta = [
-    canadaStamp(send.at),
-    send.durationMs ? `${send.durationMs} ms` : null,
-    send.mode !== "live" ? `${send.mode} mode` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ")
-  const [open, setOpen] = useState(false)
-  const hasJson = Boolean(send.request || send.response)
-  // Always one row (2026-11-09): a problem is cut short, with the full text on hover.
-  // "JSON" opens what was sent to LeadScout and what it answered, under the row.
-  return (
-    <li className="rounded-md border bg-card text-xs">
-      <div className="flex items-center gap-2 px-3 py-2.5 whitespace-nowrap">
-        <span className="shrink-0 font-mono text-muted-foreground">#{number}</span>
-        <span className="shrink-0">
-          <ResultPill status={send.leadscoutStatus} />
-        </span>
-        {send.problem ? (
-          <span className="min-w-0 truncate text-destructive" title={send.problem}>
-            {send.problem}
-          </span>
-        ) : null}
-        <span className="ml-auto min-w-0 truncate text-muted-foreground tabular-nums" title={meta}>
-          {meta}
-        </span>
-        {hasJson ? (
-          <button
-            type="button"
-            onClick={() => setOpen(!open)}
-            aria-expanded={open}
-            className="flex shrink-0 items-center gap-0.5 rounded-sm px-1 font-mono text-[0.7rem] text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
-          >
-            JSON
-            <ChevronDown className={cn("size-3 transition-transform", open && "rotate-180")} aria-hidden />
-          </button>
-        ) : null}
-      </div>
-      {open ? (
-        <div className="flex flex-col gap-2 border-t p-2">
-          <JsonBlock title="Sent" text={send.request} />
-          <JsonBlock title="Answer" text={send.response} />
-        </div>
-      ) : null}
-    </li>
-  )
-}
-
-/** Raw JSON from LeadScout, spaced out to read. Shown as it came when it is not JSON. */
-function JsonBlock({ title, text }: { title: string; text: string | null }) {
-  let shown = text ?? ""
-  try {
-    shown = JSON.stringify(JSON.parse(shown), null, 2)
-  } catch {
-    // Not JSON: keep the text as it is.
-  }
-
-  function copy() {
-    navigator.clipboard
-      .writeText(shown)
-      .then(() => toast.success("JSON copied."))
-      .catch(() => toast.error("Could not copy. Select it instead."))
-  }
-
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between">
-        <span className="font-mono text-[0.7rem] text-muted-foreground uppercase">{title}</span>
-        {shown ? (
-          <button
-            type="button"
-            onClick={copy}
-            aria-label={`Copy the ${title.toLowerCase()} JSON`}
-            className="rounded-sm p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
-          >
-            <Copy className="size-3" aria-hidden />
-          </button>
-        ) : null}
-      </div>
-      {shown ? (
-        <pre className={cn("max-h-72 overflow-auto rounded-sm bg-muted/60 p-2 font-mono text-[0.7rem] leading-relaxed", THIN_SCROLLBAR)}>
-          {shown}
-        </pre>
-      ) : (
-        <p className="text-muted-foreground">Nothing saved.</p>
-      )}
     </div>
   )
 }

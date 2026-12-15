@@ -7,9 +7,10 @@ import type { ReactNode } from "react"
 import { ChevronDown, Ellipsis, FileJson, FileSpreadsheet, FileText, Search } from "lucide-react"
 
 import { ResultPill, TestPill } from "@/components/customers/applicationPills"
+import { CopyId } from "@/components/customers/copyId"
+import { ListFilters } from "@/components/customers/listFilters"
 import { BrandLogo, SMALL_LOGO } from "@/components/ui/brandLogo"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { ColumnPicker, useHiddenColumns } from "@/components/ui/columnPicker"
 import {
   DropdownMenu,
@@ -60,6 +61,10 @@ const HEAD =
 const STICKY_HEAD =
   "sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]"
 
+/** Looks like a link: a faint underline that darkens under the mouse. */
+const LINK =
+  "truncate underline decoration-muted-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+
 /** What a cell needs beyond its row. */
 type CellContext = { href: string; shared: Set<string> }
 
@@ -85,7 +90,7 @@ const COLUMNS: Column[] = [
     id: "id",
     label: "Lead ID",
     sort: "id",
-    cell: (row) => row.id,
+    cell: (row) => <CopyId id={row.id} />,
     cellClassName: "font-mono text-xs whitespace-nowrap text-muted-foreground",
   },
   {
@@ -93,8 +98,8 @@ const COLUMNS: Column[] = [
     label: "Name",
     cell: (row, { href }) => (
       <span className="flex items-center gap-2">
-        {/* A real link too, for the keyboard and for opening in a new tab. */}
-        <Link href={href} className="truncate text-sm font-medium hover:underline">
+        {/* The name and the email are the only ways in (owner, 2026-12-15). */}
+        <Link href={href} className={cn("text-sm font-medium", LINK)}>
           {row.name ?? "Open client"}
         </Link>
         {row.test ? <TestPill /> : null}
@@ -116,7 +121,17 @@ const COLUMNS: Column[] = [
     cell: (row) => dash(row.lastName),
     cellClassName: "text-sm whitespace-nowrap",
   },
-  { id: "email", label: "Email", sort: "email", cell: (row) => row.email, cellClassName: "max-w-56 truncate text-sm" },
+  {
+    id: "email",
+    label: "Email",
+    sort: "email",
+    cell: (row, { href }) => (
+      <Link href={href} className={cn("block", LINK)}>
+        {row.email}
+      </Link>
+    ),
+    cellClassName: "max-w-56 text-sm",
+  },
   {
     id: "phone",
     label: "Phone",
@@ -239,49 +254,40 @@ function ApplicationsTable({
   const available = COLUMNS.filter((column) => showResult || !column.result)
   const { hidden, toggle, reset } = useHiddenColumns(`lms.columns.${list}`, HIDDEN_BY_DEFAULT)
   const columns = available.filter((column) => !hidden.has(column.id))
-  const [selected, setSelected] = useState<Set<string>>(new Set())
-  const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.id))
   // No sort in the address means newest first, so Created shows as sorted.
   const [sortKey, sortDir] = (query.sort ?? "createdAt,desc").split(",")
 
-  function go(next: ApplicationsQuery) {
+  /** `replace` when the list only takes on the shared filters as it opens: Back should not undo that. */
+  function go(next: ApplicationsQuery, replace = false) {
     const params = new URLSearchParams()
     if (next.search) params.set("search", next.search)
     if (next.brand) params.set("brand", next.brand)
     if (next.channel) params.set("channel", next.channel)
+    if (next.from && next.to) {
+      params.set("from", next.from)
+      params.set("to", next.to)
+    } else if (next.days) params.set("days", next.days)
+    if (next.province) params.set("province", next.province)
     if (next.sort) params.set("sort", next.sort)
     if (next.size) params.set("size", next.size)
     if (next.page && next.page !== "1") params.set("page", next.page)
     const qs = params.toString()
-    startLoading(() => router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false }))
+    const address = qs ? `${pathname}?${qs}` : pathname
+    startLoading(() => (replace ? router.replace(address, { scroll: false }) : router.push(address, { scroll: false })))
   }
 
   /**
-   * The export: this list with its filters and order, or only the ticked rows.
-   * Paging is left out on purpose — nobody means "export page 2".
+   * The export: this whole list with its filters and order. There is no row
+   * picking since 2026-12-15 (owner). Paging is left out on purpose — nobody
+   * means "export page 2".
    */
   function exportHref(format: "csv" | "json" | "xlsx") {
     const params = new URLSearchParams({ format, status: list })
-    for (const key of ["search", "brand", "channel", "sort"] as const) {
+    for (const key of ["search", "brand", "channel", "sort", "days", "from", "to", "province"] as const) {
       const value = query[key]
       if (value) params.set(key, value)
     }
-    if (selected.size > 0) params.set("ids", [...selected].join(","))
     return `/api/export/applications?${params}`
-  }
-
-  function toggleAll(checked: boolean) {
-    // Only the rows on screen, so "select all" never picks people nobody saw.
-    const next = new Set(selected)
-    rows.forEach((row) => (checked ? next.add(row.id) : next.delete(row.id)))
-    setSelected(next)
-  }
-
-  function toggleOne(id: string, checked: boolean) {
-    const next = new Set(selected)
-    if (checked) next.add(id)
-    else next.delete(id)
-    setSelected(next)
   }
 
   function toggleSort(key: string) {
@@ -294,7 +300,7 @@ function ApplicationsTable({
   return (
     <div className="flex min-h-0 flex-1 flex-col card-shell rounded-md border bg-muted/40 p-0.5">
       <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 py-2">
-        <p className={cn(HEAD, "mr-auto pl-2")}>{selected.size > 0 ? `${selected.size} selected` : heading}</p>
+        <p className={cn(HEAD, "mr-auto pl-2")}>{heading}</p>
 
         {/* On a phone: search on its own row, then the filters share the width. */}
         <form
@@ -317,6 +323,11 @@ function ApplicationsTable({
             className="h-8 w-full rounded-md bg-transparent pl-8 sm:w-56"
           />
         </form>
+
+        <ListFilters
+          query={query}
+          onChange={(filter, replace) => go({ ...query, ...filter, page: undefined }, replace)}
+        />
 
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -403,9 +414,7 @@ function ApplicationsTable({
           <DropdownMenuContent align="end" className="min-w-52">
             <DropdownMenuGroup>
               <DropdownMenuLabel>
-                {selected.size > 0
-                  ? `Export ${selected.size} selected`
-                  : `Export ${page.totalElements} ${page.totalElements === 1 ? "row" : "rows"}`}
+                {`Export ${page.totalElements} ${page.totalElements === 1 ? "row" : "rows"}`}
               </DropdownMenuLabel>
               <DropdownMenuItem render={<a href={exportHref("csv")} download />}>
                 <FileText data-icon="inline-start" />
@@ -434,16 +443,19 @@ function ApplicationsTable({
         >
           <TableHeader className="[&_tr]:border-b-0">
             <TableRow className="hover:bg-transparent">
-              <TableHead className={cn(STICKY_HEAD, "w-10 pl-4")}>
-                <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Select all on this page" />
-              </TableHead>
               {columns.map(({ id, label, sort, className }, index) => {
                 const active = sortKey === sort
                 const desc = active && sortDir === "desc"
                 return (
                   <TableHead
                     key={id}
-                    className={cn(HEAD, STICKY_HEAD, index === columns.length - 1 && "pr-4", className)}
+                    className={cn(
+                      HEAD,
+                      STICKY_HEAD,
+                      index === 0 && "pl-4",
+                      index === columns.length - 1 && "pr-4",
+                      className,
+                    )}
                     aria-sort={sort ? ariaSort(active, desc) : undefined}
                   >
                     {sort ? (
@@ -459,35 +471,26 @@ function ApplicationsTable({
           <TableBody>
             {rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={columns.length + 1} className="text-center align-middle text-sm text-muted-foreground">
-                  {query.search || query.brand || query.channel ? "Nothing matches." : empty}
+                <TableCell colSpan={columns.length}className="text-center align-middle text-sm text-muted-foreground">
+                  {query.search || query.brand || query.channel || query.days || query.province || (query.from && query.to)
+                    ? "Nothing matches."
+                    : empty}
                 </TableCell>
               </TableRow>
             ) : (
               rows.map((row) => {
                 const context = { href: `/customers/clients/${row.clientId}`, shared }
                 return (
-                  // The whole line opens the client, except its links and its tick box.
-                  <TableRow
-                    key={row.id}
-                    className="cursor-pointer"
-                    data-state={selected.has(row.id) ? "selected" : undefined}
-                    onClick={(event) => {
-                      if ((event.target as HTMLElement).closest("a, button, [data-slot=checkbox]")) return
-                      startLoading(() => router.push(context.href))
-                    }}
-                  >
-                    <TableCell className="w-10 pl-4">
-                      <Checkbox
-                        checked={selected.has(row.id)}
-                        onCheckedChange={(checked) => toggleOne(row.id, checked)}
-                        aria-label={`Select ${row.name ?? row.email}`}
-                      />
-                    </TableCell>
+                  // The line itself opens nothing: only the name and the email do.
+                  <TableRow key={row.id} className="group/row">
                     {columns.map((column, index) => (
                       <TableCell
                         key={column.id}
-                        className={cn(column.cellClassName, index === columns.length - 1 && "pr-4")}
+                        className={cn(
+                          column.cellClassName,
+                          index === 0 && "pl-4",
+                          index === columns.length - 1 && "pr-4",
+                        )}
                       >
                         {column.cell(row, context)}
                       </TableCell>

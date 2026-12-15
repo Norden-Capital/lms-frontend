@@ -1,7 +1,7 @@
 "use client"
 
 import { usePathname, useSearchParams } from "next/navigation"
-import { CircleCheck, CircleDot, CircleX, ListFilter, Sparkles, X } from "lucide-react"
+import { CircleCheck, CircleDot, CircleX, SlidersHorizontal, Sparkles, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -138,7 +138,7 @@ function UsersFilter() {
           />
         }
       >
-        <ListFilter />
+        <SlidersHorizontal />
         {/* A count, not just a dot: with three filters available, "some are on"
             is less use than knowing how many are hiding rows. */}
         {active > 0 && (

@@ -21,48 +21,22 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   OVERVIEW_PERIODS,
   OVERVIEW_TODAY,
+  OVERVIEW_YESTERDAY,
   brandLabel,
   overviewDays,
   overviewIsToday,
+  overviewIsYesterday,
   sharedSites,
   type BrandOption,
   type OverviewQuery,
 } from "@/lib/applicationTypes"
+import { ALL_DATES, readPeriod, savePeriod } from "@/lib/leadPeriod"
 import { cn } from "@/lib/utils"
-
-/** Where this browser keeps the last period picked (owner, 2026-11-19). */
-const PERIOD_KEY = "lms:overview-period"
-
-type SavedPeriod = { days?: string; from?: string; to?: string }
-
-/** The saved period, or null. Never throws: a blocked storage just means Today. */
-function readPeriod(): SavedPeriod | null {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(PERIOD_KEY) ?? "null") as SavedPeriod | null
-    if (!saved || typeof saved !== "object") return null
-    if (saved.from && saved.to && /^\d{4}-\d{2}-\d{2}$/.test(saved.from) && /^\d{4}-\d{2}-\d{2}$/.test(saved.to)) {
-      return { from: saved.from, to: saved.to }
-    }
-    if (saved.days === OVERVIEW_TODAY || (OVERVIEW_PERIODS as readonly number[]).includes(Number(saved.days))) {
-      return { days: saved.days }
-    }
-    return null
-  } catch {
-    return null
-  }
-}
-
-function savePeriod(period: SavedPeriod) {
-  try {
-    window.localStorage.setItem(PERIOD_KEY, JSON.stringify(period))
-  } catch {
-    // Not saved: the page opens on Today next time.
-  }
-}
 
 /**
  * One row above the numbers: period and brand. All of it lives in the address.
- * Test data never shows. Opens on Today, or on the period this browser picked last.
+ * Test data never shows. Opens on Today, or on the period this browser picked
+ * last — here or on a lead list, since the two share it.
  */
 function OverviewFilters({ query, brands }: { query: OverviewQuery; brands: BrandOption[] }) {
   const shared = sharedSites(brands)
@@ -72,14 +46,16 @@ function OverviewFilters({ query, brands }: { query: OverviewQuery; brands: Bran
   const [refreshing, startRefresh] = useTransition()
   const custom = Boolean(query.from && query.to)
   const today = overviewIsToday(query)
-  const days = custom || today ? null : overviewDays(query.days)
+  const yesterday = overviewIsYesterday(query)
+  const days = custom || today || yesterday ? null : overviewDays(query.days)
   // Nothing in the address: open on the period picked last, if it isn't Today.
   const bare = !query.days && !query.from && !query.to
 
   useEffect(() => {
     if (!bare) return
     const saved = readPeriod()
-    if (!saved || saved.days === OVERVIEW_TODAY) return
+    // "All dates" from a lead list has no match here, so it opens on Today.
+    if (!saved || saved.days === OVERVIEW_TODAY || saved.days === ALL_DATES) return
     router.replace(addressOf(pathname, { ...query, ...saved }), { scroll: false })
     // Only when the page opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -105,6 +81,15 @@ function OverviewFilters({ query, brands }: { query: OverviewQuery; brands: Bran
           onClick={() => go({ ...query, days: OVERVIEW_TODAY, from: undefined, to: undefined })}
         >
           Today
+        </Button>
+        <Button
+          size="sm"
+          className="flex-1 sm:flex-none"
+          variant={yesterday ? "secondary" : "ghost"}
+          aria-pressed={yesterday}
+          onClick={() => go({ ...query, days: OVERVIEW_YESTERDAY, from: undefined, to: undefined })}
+        >
+          Yesterday
         </Button>
         {OVERVIEW_PERIODS.map((period) => (
           <Button
@@ -244,4 +229,4 @@ function CustomDates({ from, to, onPick }: { from?: string; to?: string; onPick:
   )
 }
 
-export { OverviewFilters }
+export { OverviewFilters, datesLabel }

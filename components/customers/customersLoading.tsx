@@ -64,13 +64,16 @@ function ApplicationsSkeleton({
           <Table containerClassName="min-h-0 flex-1 overflow-hidden">
             <TableHeader className="[&_tr]:border-b-0">
               <TableRow className="hover:bg-transparent">
-                <TableHead className={cn(STICKY_HEAD, "w-10 pl-4")}>
-                  <Skeleton className="size-4 rounded-[4px]" />
-                </TableHead>
                 {columns.map(({ label, center }, index) => (
                   <TableHead
                     key={label}
-                    className={cn(HEAD, STICKY_HEAD, center && "text-center", index === columns.length - 1 && "pr-4")}
+                    className={cn(
+                      HEAD,
+                      STICKY_HEAD,
+                      center && "text-center",
+                      index === 0 && "pl-4",
+                      index === columns.length - 1 && "pr-4",
+                    )}
                   >
                     <span className="inline-flex items-center gap-1">
                       {label}
@@ -83,11 +86,11 @@ function ApplicationsSkeleton({
             <TableBody>
               {Array.from({ length: 10 }, (_, row) => (
                 <TableRow key={row} className="hover:bg-transparent">
-                  <TableCell className="w-10 pl-4">
-                    <Skeleton className="size-4 rounded-[4px]" />
-                  </TableCell>
                   {columns.map(({ label, bar }, index) => (
-                    <TableCell key={label} className={cn("py-3", index === columns.length - 1 && "pr-4")}>
+                    <TableCell
+                      key={label}
+                      className={cn("py-3", index === 0 && "pl-4", index === columns.length - 1 && "pr-4")}
+                    >
                       <Skeleton className={bar} />
                     </TableCell>
                   ))}
